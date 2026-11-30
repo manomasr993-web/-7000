@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رحلة استكشاف الأهرامات - الصف الخامس الابتدائي</title>
+  <!-- خطوط عربية عصرية وواضحة للأطفال -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet" />
+  <!-- مكتبة Tailwind CSS للتصميم المتجاوب -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    * {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 45%, #BAE6FD 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* تأثيرات الأزرار الكرتونية ثلاثية الأبعاد */
+    .btn-cartoon {
+      transition: all 0.15s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
+      position: relative;
+      top: 0;
+    }
+    .btn-cartoon:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-cartoon:active:not(:disabled) {
+      top: 4px;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-cartoon:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* حركات الروبوت الصديق */
+    @keyframes floatRobot {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .robot-float {
+      animation: floatRobot 3s ease-in-out infinite;
+    }
+
+    /* حركة القطار على الخريطة */
+    @keyframes trainChug {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      25% { transform: translate(-50%, -56%) scale(1.06) rotate(-3deg); }
+      75% { transform: translate(-50%, -54%) scale(1.06) rotate(3deg); }
+    }
+    .train-moving {
+      animation: trainChug 0.45s ease-in-out infinite;
+    }
+
+    /* حركة توهج المحطة النشطة */
+    @keyframes pulseStation {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+    }
+    .station-active {
+      animation: pulseStation 1.8s infinite;
+    }
+
+    /* حركة فتح الشارة */
+    @keyframes badgePop {
+      0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+      70% { transform: scale(1.15) rotate(6deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .badge-unlock-anim {
+      animation: badgePop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* حركة النقاط الطائرة +50 */
+    @keyframes floatScore {
+      0% { opacity: 1; transform: translateY(0) scale(0.8); }
+      50% { opacity: 1; transform: translateY(-35px) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-65px) scale(1); }
+    }
+    .score-popup {
+      animation: floatScore 1.2s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* انتقال سلس للقطار بين إحداثيات المحطات */
+    #map-train {
+      transition: top 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95), left 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+    }
+
+    /* خلفية نمط فرعوني خفيف */
+    .pharaonic-border {
+      border: 4px solid #D97706;
+      background-image: radial-gradient(#FDE68A 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between">
+
+  <!-- كانفاس الاحتفال والألعاب النارية -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+  <!-- الشريط العلوي الدائم (HUD) - يظهر في الخريطة واللعبة -->
+  <header id="top-hud" class="hidden w-full max-w-6xl mx-auto px-3 pt-3 z-30">
+    <div class="bg-white/95 backdrop-blur-md rounded-3xl border-4 border-amber-400 shadow-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- معلومات الطالب والروبوت -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-sky-100 border-2 border-sky-400 flex items-center justify-center shadow-inner overflow-hidden">
+          <!-- أيقونة الروبوت المصغرة -->
+          <svg viewBox="0 0 100 100" class="w-11 h-11">
+            <rect x="22" y="25" width="56" height="48" rx="14" fill="#38BDF8" stroke="#0284C7" stroke-width="4"/>
+            <rect x="30" y="36" width="40" height="24" rx="8" fill="#0F172A"/>
+            <circle cx="42" cy="48" r="5" fill="#34D399"/>
+            <circle cx="58" cy="48" r="5" fill="#34D399"/>
+            <path d="M 43 54 Q 50 59 57 54" stroke="#34D399" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <line x1="50" y1="12" x2="50" y2="25" stroke="#0284C7" stroke-width="4"/>
+            <circle cx="50" cy="10" r="6" fill="#F59E0B"/>
+          </svg>
+        </div>
+        <div>
+          <span class="text-xs font-bold text-amber-600 block">المستكشف البطل</span>
+          <h2 id="hud-student-name" class="text-base sm:text-lg font-extrabold text-slate-800 leading-tight">بطل التاريخ</h2>
+        </div>
+      </div>
+
+      <!-- شريط التقدم والنقاط -->
+      <div class="flex items-center gap-4 flex-1 max-w-md justify-center">
+        <!-- النقاط -->
+        <div class="relative bg-amber-100 border-2 border-amber-400 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-sm">
+          <span class="text-xl">⭐</span>
+          <div>
+            <span class="text-[11px] font-bold text-amber-700 block leading-none">النقاط</span>
+            <span id="hud-score" class="text-lg font-black text-amber-900 leading-tight">0</span>
+          </div>
+          <div id="score-popup-container" class="absolute -top-4 left-1/2 -translate-x-1/2"></div>
+        </div>
+
+        <!-- شريط المراحل -->
+        <div class="flex-1 min-w-[120px]">
+          <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+            <span>تقدم الرحلة</span>
+            <span id="hud-progress-text">0 / 4</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden border border-slate-300">
+            <div id="hud-progress-bar" class="h-full bg-gradient-to-l from-emerald-400 to-teal-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- خزانة الشارات الأربع + زر الصوت -->
+      <div class="flex items-center gap-2">
+        <div id="hud-badges-container" class="flex items-center gap-1.5 bg-amber-50/90 px-2.5 py-1.5 rounded-2xl border-2 border-amber-200" title="خزانة الشارات">
+          <!-- يتم تعبئة الشارات عبر JS -->
+        </div>
+
+        <!-- زر كتم/تشغيل الصوت -->
+        <button id="btn-sound-toggle" onclick="toggleSound()" class="btn-cartoon w-11 h-11 rounded-2xl bg-purple-500 hover:bg-purple-600 text-white flex items-center justify-center text-xl border-2 border-purple-700" title="تشغيل / كتم الصوت">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- الحاوية الرئيسية للشاشات -->
+  <main class="w-full max-w-6xl mx-auto px-3 py-4 flex-1 flex items-center justify-center">
+
+    <!-- ==================== الشاشة 1: شاشة الترحيب وإدخال الاسم ==================== -->
+    <section id="screen-welcome" class="w-full max-w-3xl bg-white/95 rounded-[2rem] border-4 border-amber-500 shadow-2xl overflow-hidden">
+      <!-- مشهد علوي كرتوني للأهرامات والصحراء -->
+      <div class="relative w-full h-56 sm:h-64 bg-gradient-to-b from-sky-400 via-sky-200 to-amber-200 overflow-hidden flex items-end justify-center">
+        <!-- شمس مشرقة -->
+        <div class="absolute top-6 left-8 w-16 h-16 rounded-full bg-yellow-300 shadow-[0_0_40px_#FDE047]"></div>
+        <!-- سحب كرتونية -->
+        <div class="absolute top-8 right-12 w-24 h-8 bg-white/80 rounded-full"></div>
+        <div class="absolute top-14 right-24 w-16 h-6 bg-white/70 rounded-full"></div>
+
+        <!-- رسم SVG للأهرامات والنخيل -->
+        <svg viewBox="0 0 800 260" class="w-full h-full preserve-3d">
+          <!-- كثبان رملية خلفية -->
+          <path d="M0,190 Q200,150 400,185 T800,175 L800,260 L0,260 Z" fill="#FBBF24"/>
+          <!-- الهرم الأصغر (منقرع) -->
+          <polygon points="160,195 235,105 310,195" fill="#F59E0B"/>
+          <polygon points="235,105 310,195 255,195" fill="#D97706"/>
+          <!-- الهرم الأوسط (خفرع) -->
+          <polygon points="270,195 375,70 480,195" fill="#FBBF24"/>
+          <polygon points="375,70 480,195 405,195" fill="#B45309"/>
+          <!-- الهرم الأكبر (خوفو) -->
+          <polygon points="420,195 555,35 690,195" fill="#F59E0B"/>
+          <polygon points="555,35 690,195 590,195" fill="#B45309"/>
+          <!-- نخلة يمين -->
+          <path d="M720,210 Q710,160 725,120" stroke="#78350F" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <path d="M725,120 Q690,110 675,135 M725,120 Q760,110 775,135 M725,120 Q700,90 680,100 M725,120 Q750,90 770,100" stroke="#15803D" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <!-- نخلة يسار -->
+          <path d="M85,215 Q95,165 80,130" stroke="#78350F" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <path d="M80,130 Q45,120 35,140 M80,130 Q115,120 125,140 M80,130 Q60,100 45,110 M80,130 Q100,100 115,110" stroke="#16A34A" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <!-- أرضية رملية أمامية -->
+          <path d="M0,195 Q250,180 500,195 T800,190 L800,260 L0,260 Z" fill="#FDE68A"/>
+        </svg>
+
+        <!-- شارة الصف الخامس -->
+        <div class="absolute top-4 right-4 bg-amber-500 text-white font-extrabold px-4 py-1.5 rounded-full border-2 border-white shadow-md text-sm">
+          الصف الخامس الابتدائي • الدراسات الاجتماعية
+        </div>
+      </div>
+
+      <!-- محتوى الترحيب والروبوت الصديق -->
+      <div class="p-6 sm:p-8 flex flex-col md:flex-row items-center gap-6">
+        <!-- شخصية الروبوت الكرتونية الكاملة -->
+        <div class="robot-float flex-shrink-0 flex flex-col items-center">
+          <svg viewBox="0 0 160 190" class="w-36 h-40 sm:w-40 sm:h-44 drop-shadow-lg">
+            <!-- هوائي -->
+            <line x1="80" y1="12" x2="80" y2="32" stroke="#0284C7" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="80" cy="10" r="9" fill="#F59E0B"/>
+            <!-- غطاء رأس فرعوني لطيف للروبوت -->
+            <path d="M32,55 L22,95 L42,95 L42,55 Z" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+            <path d="M128,55 L138,95 L118,95 L118,55 Z" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+            <!-- الرأس -->
+            <rect x="38" y="30" width="84" height="62" rx="18" fill="#38BDF8" stroke="#0369A1" stroke-width="4"/>
+            <!-- الشاشة/الوجه -->
+            <rect x="48" y="42" width="64" height="38" rx="10" fill="#0F172A"/>
+            <!-- العيون -->
+            <circle cx="66" cy="58" r="7" fill="#34D399"/>
+            <circle cx="68" cy="56" r="2.5" fill="#FFFFFF"/>
+            <circle cx="94" cy="58" r="7" fill="#34D399"/>
+            <circle cx="96" cy="56" r="2.5" fill="#FFFFFF"/>
+            <!-- الابتسامة -->
+            <path d="M 70 68 Q 80 76 90 68" stroke="#34D399" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- الجسم -->
+            <rect x="46" y="98" width="68" height="54" rx="16" fill="#E0F2FE" stroke="#0369A1" stroke-width="4"/>
+            <rect x="60" y="110" width="40" height="26" rx="8" fill="#38BDF8"/>
+            <text x="80" y="128" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">★</text>
+            <!-- الذراعين -->
+            <path d="M46,112 Q22,105 20,85" stroke="#0284C7" stroke-width="9" fill="none" stroke-linecap="round"/>
+            <circle cx="20" cy="83" r="8" fill="#F59E0B"/>
+            <path d="M114,112 Q138,125 135,142" stroke="#0284C7" stroke-width="9" fill="none" stroke-linecap="round"/>
+            <circle cx="135" cy="144" r="8" fill="#F59E0B"/>
+            <!-- الأرجل -->
+            <rect x="58" y="152" width="14" height="22" rx="6" fill="#0284C7"/>
+            <rect x="88" y="152" width="14" height="22" rx="6" fill="#0284C7"/>
+          </svg>
+          <span class="bg-sky-100 text-sky-800 font-extrabold text-xs px-3 py-1 rounded-full border border-sky-300 mt-1">
+            المساعد الذكي: زيزو 🤖
+          </span>
+        </div>
+
+        <!-- نموذج الدخول والترحيب -->
+        <div class="flex-1 text-center md:text-right">
+          <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-4 mb-4 relative">
+            <p class="text-sky-900 font-bold text-base sm:text-lg leading-relaxed">
+              "أهلاً بك يا صديقي المستكشف! 👋 أنا <span class="text-amber-600 font-black">زيزو</span>، سأرافقك بالقطار في رحلة شيّقة عبر الزمن لاستكشاف <span class="text-amber-600 font-black">أهرامات مصر القديمة</span> وجمع الشارات الذهبية الأربع!"
+            </p>
+          </div>
+
+          <h1 class="text-2xl sm:text-3xl font-black text-amber-800 mb-3">
+            رحلة استكشاف الأهرامات 🏛️
+          </h1>
+
+          <div class="space-y-3">
+            <label for="student-name-input" class="block text-sm font-extrabold text-slate-700">
+              اكتب اسمك هنا لتبدأ المغامرة وتُسجل في شهادة التفوق:
+            </label>
+            <input
+              id="student-name-input"
+              type="text"
+              maxlength="25"
+              placeholder="مثال: أحمد محمد..."
+              class="w-full px-5 py-3.5 text-lg font-bold text-slate-800 bg-amber-50 border-4 border-amber-300 rounded-2xl focus:outline-none focus:border-amber-500 transition text-center md:text-right"
+              onkeypress="if(event.key === 'Enter') startJourney()"
+            />
+            <p id="name-error" class="text-rose-600 text-sm font-bold hidden">⚠️ من فضلك اكتب اسمك أولاً يا بطل!</p>
+
+            <button
+              onclick="startJourney()"
+              class="btn-cartoon w-full py-4 px-6 bg-gradient-to-l from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xl rounded-2xl border-2 border-emerald-700 flex items-center justify-center gap-3 cursor-pointer"
+            >
+              <span>ابدأ الرحلة الآن</span>
+              <span class="text-2xl">🚂</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== الشاشة 2: الخريطة السياحية الكرتونية ومسار القطار ==================== -->
+    <section id="screen-map" class="hidden w-full">
+      <div class="bg-white/95 rounded-[2rem] border-4 border-amber-500 shadow-2xl p-4 sm:p-6">
+        
+        <!-- عنوان الخريطة ورسالة الروبوت -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-amber-800 flex items-center gap-2">
+              <span>🗺️ خريطة رحلة القطار التاريخية</span>
+            </h2>
+            <p id="map-instruction" class="text-slate-600 font-bold text-sm sm:text-base mt-1">
+              اضغط على المحطة المضيئة لبدء التحدي وجمع الشارة!
+            </p>
+          </div>
+          <div class="bg-amber-100 border-2 border-amber-400 px-4 py-2 rounded-2xl flex items-center gap-2">
+            <span class="text-2xl">🚂</span>
+            <span id="train-status-text" class="font-extrabold text-amber-900 text-sm">القطار جاهز في المحطة 1</span>
+          </div>
+        </div>
+
+        <!-- لوحة الخريطة الكرتونية التفاعلية -->
+        <div class="relative w-full h-[460px] sm:h-[500px] rounded-3xl overflow-hidden border-4 border-amber-300 bg-gradient-to-b from-sky-200 via-amber-100 to-amber-200 shadow-inner">
+          
+          <!-- رسومات الخريطة السياحية (نهر النيل، الصحراء، المعالم، سكة الحديد) -->
+          <svg viewBox="0 0 1000 520" preserveAspectRatio="none" class="w-full h-full">
+            <!-- خلفية الصحراء الشرقية والغربية -->
+            <rect width="1000" height="520" fill="#FDE68A"/>
+            <!-- البحر المتوسط في الأعلى -->
+            <path d="M0,0 L1000,0 L1000,55 Q750,80 500,55 T0,65 Z" fill="#38BDF8"/>
+            <!-- البحر الأحمر يميناً -->
+            <path d="M880,120 L1000,220 L1000,520 L930,520 L860,220 Z" fill="#0EA5E9"/>
+
+            <!-- مجرى نهر النيل والدلتا (شريط أزرق فيروزي مع ضفاف خضراء) -->
+            <path d="M470,55 L420,135 L540,135 Z" fill="#86EFAC"/>
+            <path d="M480,135 Q450,260 510,380 T490,520" stroke="#86EFAC" stroke-width="75" fill="none" stroke-linecap="round"/>
+            <path d="M480,135 Q450,260 510,380 T490,520" stroke="#0284C7" stroke-width="26" fill="none" stroke-linecap="round"/>
+            <!-- تفرعات الدلتا -->
+            <path d="M480,135 L435,60 M480,135 L525,60" stroke="#0284C7" stroke-width="14" fill="none" stroke-linecap="round"/>
+
+            <!-- مسار سكة الحديد المتعرج بين المحطات الأربع -->
+            <!-- إحداثيات المحطات:
+                 م1: (220, 145)
+                 م2: (740, 165)
+                 م3: (260, 370)
+                 م4: (730, 385)
+            -->
+            <path id="railway-track-bg" d="M 220 145 C 450 90, 550 220, 740 165 C 820 260, 180 260, 260 370 C 420 440, 580 330, 730 385"
+                  stroke="#78350F" stroke-width="18" fill="none" stroke-linecap="round"/>
+            <path id="railway-track-ties" d="M 220 145 C 450 90, 550 220, 740 165 C 820 260, 180 260, 260 370 C 420 440, 580 330, 730 385"
+                  stroke="#FBBF24" stroke-width="10" stroke-dasharray="14,14" fill="none" stroke-linecap="round"/>
+
+            <!-- معالم سياحية كرتونية على الخريطة -->
+            <!-- أهرامات صغيرة قرب المحطة 1 -->
+            <g transform="translate(95, 95)">
+              <polygon points="0,55 35,10 70,55" fill="#D97706"/>
+              <polygon points="45,55 72,22 100,55" fill="#F59E0B"/>
+            </g>
+            <!-- نخيل قرب النيل -->
+            <g transform="translate(550, 250)">
+              <line x1="15" y1="45" x2="15" y2="15" stroke="#78350F" stroke-width="5"/>
+              <circle cx="15" cy="12" r="14" fill="#16A34A"/>
+            </g>
+            <g transform="translate(390, 290)">
+              <line x1="15" y1="45" x2="15" y2="15" stroke="#78350F" stroke-width="5"/>
+              <circle cx="15" cy="12" r="14" fill="#15803D"/>
+            </g>
+          </svg>
+
+          <!-- المحطات الأربع التفاعلية (Buttons فوق الخريطة) -->
+          <!-- المحطة 1 -->
+          <div id="station-node-0" style="top: 28%; left: 22%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
+            <button onclick="openStation(0)" class="station-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-amber-500 border-4 border-white shadow-xl flex flex-col items-center justify-center text-white cursor-pointer transition">
+              <span class="text-2xl sm:text-3xl">🏛️</span>
+              <span class="text-xs font-black">محطة 1</span>
+            </button>
+            <div class="mt-1.5 bg-white/95 px-3 py-1 rounded-xl border-2 border-amber-400 shadow text-center max-w-[155px]">
+              <span class="text-xs sm:text-sm font-black text-amber-900 block">أهرامات الجيزة</span>
+              <span id="station-badge-label-0" class="text-[10px] font-bold text-slate-500">شارة المستكشف الصغير</span>
+            </div>
+          </div>
+
+          <!-- المحطة 2 -->
+          <div id="station-node-1" style="top: 32%; left: 74%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
+            <button onclick="openStation(1)" class="station-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-400 border-4 border-white shadow-xl flex flex-col items-center justify-center text-white cursor-pointer transition">
+              <span class="text-2xl sm:text-3xl">👑</span>
+              <span class="text-xs font-black">محطة 2</span>
+            </button>
+            <div class="mt-1.5 bg-white/95 px-3 py-1 rounded-xl border-2 border-amber-400 shadow text-center max-w-[165px]">
+              <span class="text-xs sm:text-sm font-black text-amber-900 block">ملوك الأسرة الرابعة</span>
+              <span id="station-badge-label-1" class="text-[10px] font-bold text-slate-500">شارة خبير العمارة</span>
+            </div>
+          </div>
+
+          <!-- المحطة 3 -->
+          <div id="station-node-2" style="top: 71%; left: 26%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
+            <button onclick="openStation(2)" class="station-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-400 border-4 border-white shadow-xl flex flex-col items-center justify-center text-white cursor-pointer transition">
+              <span class="text-2xl sm:text-3xl">🦁</span>
+              <span class="text-xs font-black">محطة 3</span>
+            </button>
+            <div class="mt-1.5 bg-white/95 px-3 py-1 rounded-xl border-2 border-amber-400 shadow text-center max-w-[155px]">
+              <span class="text-xs sm:text-sm font-black text-amber-900 block">لغز أبو الهول</span>
+              <span id="station-badge-label-2" class="text-[10px] font-bold text-slate-500">شارة فك الشفرات</span>
+            </div>
+          </div>
+
+          <!-- المحطة 4 -->
+          <div id="station-node-3" style="top: 74%; left: 73%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
+            <button onclick="openStation(3)" class="station-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-400 border-4 border-white shadow-xl flex flex-col items-center justify-center text-white cursor-pointer transition">
+              <span class="text-2xl sm:text-3xl">⛵</span>
+              <span class="text-xs font-black">محطة 4</span>
+            </button>
+            <div class="mt-1.5 bg-white/95 px-3 py-1 rounded-xl border-2 border-amber-400 shadow text-center max-w-[165px]">
+              <span class="text-xs sm:text-sm font-black text-amber-900 block">ضفاف نهر النيل</span>
+              <span id="station-badge-label-3" class="text-[10px] font-bold text-slate-500">شارة تاجر الآثار</span>
+            </div>
+          </div>
+
+          <!-- القطار الكرتوني المتحرك -->
+          <div id="map-train" style="top: 22%; left: 22%;" class="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none drop-shadow-xl">
+            <svg viewBox="0 0 120 80" class="w-20 h-14 sm:w-24 sm:h-16">
+              <!-- دخان القطار -->
+              <circle cx="28" cy="14" r="7" fill="#FFFFFF" opacity="0.85"/>
+              <circle cx="16" cy="8" r="5" fill="#FFFFFF" opacity="0.65"/>
+              <!-- مدخنة -->
+              <rect x="24" y="22" width="12" height="16" rx="2" fill="#1E293B"/>
+              <!-- جسم القطار -->
+              <rect x="18" y="34" width="54" height="28" rx="6" fill="#EF4444" stroke="#991B1B" stroke-width="3"/>
+              <!-- مقصورة السائق -->
+              <rect x="64" y="20" width="38" height="42" rx="6" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+              <rect x="72" y="27" width="22" height="16" rx="3" fill="#E0F2FE"/>
+              <!-- مقدمة القطار -->
+              <polygon points="18,45 6,62 18,62" fill="#FBBF24"/>
+              <!-- العجلات -->
+              <circle cx="32" cy="65" r="9" fill="#334155" stroke="#CBD5E1" stroke-width="3"/>
+              <circle cx="56" cy="65" r="9" fill="#334155" stroke="#CBD5E1" stroke-width="3"/>
+              <circle cx="84" cy="65" r="10" fill="#334155" stroke="#CBD5E1" stroke-width="3"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- شريط سفلي يوضح حالة الشارات -->
+        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="map-badges-grid">
+          <!-- يتم تعبئتها عبر JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== الشاشة 3: بطاقة المعرفة والتحدي التفاعلي ==================== -->
+    <section id="screen-game" class="hidden w-full max-w-4xl">
+      <div class="bg-white/95 rounded-[2rem] border-4 border-amber-500 shadow-2xl overflow-hidden">
+        
+        <!-- رأس المحطة -->
+        <div class="bg-gradient-to-l from-amber-500 to-orange-500 px-6 py-4 text-white flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span id="game-station-icon" class="text-3xl bg-white/20 p-2 rounded-2xl">🏛️</span>
+            <div>
+              <span id="game-station-level" class="text-xs font-bold bg-black/20 px-2.5 py-0.5 rounded-full">المستوى 1 من 4</span>
+              <h2 id="game-station-title" class="text-xl sm:text-2xl font-black mt-0.5">أهرامات الجيزة</h2>
+            </div>
+          </div>
+
+          <button onclick="backToMap()" class="btn-cartoon bg-white/20 hover:bg-white/30 text-white font-bold px-4 py-2 rounded-xl text-sm border border-white/40 cursor-pointer">
+            العودة للخريطة 🗺️
+          </button>
+        </div>
+
+        <!-- المرحلة (أ): بطاقة المعرفة المصورة قبل الأسئلة -->
+        <div id="knowledge-card-view" class="p-6 sm:p-8">
+          <div class="flex flex-col md:flex-row items-center gap-6 bg-amber-50/80 border-4 border-amber-200 rounded-3xl p-5 sm:p-6">
+            <!-- الرسم التوضيحي الخاص بالمحطة -->
+            <div id="knowledge-illustration" class="w-full md:w-64 h-52 bg-white rounded-2xl border-2 border-amber-300 flex items-center justify-center p-3 shadow-inner flex-shrink-0">
+              <!-- رسم SVG توضيحي يُحقن برمجياً -->
+            </div>
+
+            <!-- نص المعلومة -->
+            <div class="flex-1 text-center md:text-right">
+              <span class="inline-block bg-sky-100 text-sky-800 font-extrabold text-xs px-3 py-1 rounded-full border border-sky-300 mb-2">
+                📖 بطاقة المعرفة السريعة
+              </span>
+              <h3 id="knowledge-title" class="text-xl sm:text-2xl font-black text-amber-900 mb-3">
+                عنوان المعلومة
+              </h3>
+              <ul id="knowledge-points" class="space-y-2 text-slate-700 font-bold text-base sm:text-lg leading-relaxed list-disc list-inside">
+                <!-- نقاط الشرح -->
+              </ul>
+            </div>
+          </div>
+
+          <div class="mt-6 flex justify-center">
+            <button onclick="startStationQuiz()" class="btn-cartoon px-8 py-4 bg-gradient-to-l from-emerald-500 to-teal-500 text-white font-black text-xl rounded-2xl border-2 border-emerald-700 flex items-center gap-3 cursor-pointer">
+              <span>فهمت المعلومة! ابدأ التحدي</span>
+              <span>🎯</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- المرحلة (ب): أسئلة التحدي التفاعلي -->
+        <div id="quiz-view" class="hidden p-6 sm:p-8">
+          <!-- مؤشر السؤال الحالي -->
+          <div class="flex items-center justify-between mb-4">
+            <span id="quiz-question-counter" class="bg-purple-100 text-purple-800 font-extrabold px-4 py-1.5 rounded-full text-sm border border-purple-300">
+              السؤال 1 من 2
+            </span>
+            <span class="text-sm font-bold text-amber-700">
+              قيمة الإجابة الصحيحة: <strong class="text-amber-900">+50 نقطة ⭐</strong>
+            </span>
+          </div>
+
+          <!-- نص السؤال -->
+          <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-5 mb-5">
+            <h3 id="quiz-question-text" class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">
+              نص السؤال هنا؟
+            </h3>
+          </div>
+
+          <!-- خيارات الإجابة -->
+          <div id="quiz-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+            <!-- يتم توليد أزرار الخيارات هنا -->
+          </div>
+
+          <!-- فقاعة تغذية راجعة من الروبوت زيزو -->
+          <div id="robot-feedback-box" class="hidden rounded-2xl p-4 border-2 flex items-center gap-3 transition-all">
+            <div class="text-3xl flex-shrink-0">🤖</div>
+            <div class="flex-1">
+              <p id="robot-feedback-text" class="font-extrabold text-base sm:text-lg"></p>
+            </div>
+            <button id="btn-next-question" onclick="nextQuestion()" class="hidden btn-cartoon px-5 py-2.5 bg-amber-500 text-white font-black rounded-xl border-2 border-amber-700 cursor-pointer">
+              التالي ⬅️
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== نافذة منبثقة لفتح الشارة (Modal) ==================== -->
+    <div id="badge-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+      <div class="bg-white rounded-[2rem] border-4 border-amber-400 max-w-md w-full p-6 sm:p-8 text-center shadow-2xl badge-unlock-anim">
+        <div class="inline-block bg-amber-100 text-amber-800 font-black px-4 py-1 rounded-full text-sm mb-3">
+          🎉 إنجاز رائع! تم فتح شارة جديدة
+        </div>
+
+        <!-- أيقونة الشارة الكبيرة -->
+        <div id="modal-badge-icon" class="w-28 h-28 mx-auto my-3 rounded-full bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 border-4 border-white shadow-[0_0_30px_#F59E0B] flex items-center justify-center text-6xl">
+          🏅
+        </div>
+
+        <h3 id="modal-badge-name" class="text-2xl font-black text-amber-900 mb-1">
+          شارة المستكشف الصغير
+        </h3>
+        <p id="modal-badge-desc" class="text-slate-600 font-bold text-sm mb-4">
+          لقد أثبتّ براعتك في هذا المستوى وحصلت على مكافأة إضافية!
+        </p>
+
+        <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl py-2.5 px-4 mb-5 font-black text-emerald-800">
+          مكافأة إتمام المحطة: +50 نقطة إضافية 🌟
+        </div>
+
+        <button onclick="closeBadgeModalAndMoveTrain()" class="btn-cartoon w-full py-3.5 px-6 bg-gradient-to-l from-amber-500 to-orange-500 text-white font-black text-lg rounded-2xl border-2 border-amber-700 cursor-pointer">
+          العودة للخريطة وتحريك القطار 🚂
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== الشاشة 4: شاشة النهاية والتهنئة والشهادة ==================== -->
+    <section id="screen-victory" class="hidden w-full max-w-3xl">
+      <div class="bg-white/95 rounded-[2rem] border-4 border-amber-500 shadow-2xl p-6 sm:p-8 text-center relative overflow-hidden">
+        
+        <!-- شريط نجوم علوي -->
+        <div class="flex justify-center gap-2 text-3xl sm:text-4xl mb-2">
+          <span>⭐</span><span>🌟</span><span>🏆</span><span>🌟</span><span>⭐</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-black text-amber-700 mb-2">
+          مبروك التخرج والنجاح يا <span id="victory-student-name" class="text-emerald-600 underline decoration-amber-400">بطل</span>!
+        </h1>
+        <p class="text-slate-600 font-bold text-base sm:text-lg mb-6">
+          لقد أكملت رحلة القطار بنجاح واجتزت جميع تحديات درس <strong class="text-amber-800">عصر بناة الأهرامات</strong>!
+        </p>
+
+        <!-- الروبوت الصديق يحمل الكأس -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-6 bg-gradient-to-l from-amber-50 via-yellow-50 to-sky-50 border-4 border-amber-300 rounded-3xl p-5 mb-6">
+          <div class="robot-float flex-shrink-0">
+            <svg viewBox="0 0 180 170" class="w-36 h-36">
+              <!-- هوائي -->
+              <line x1="75" y1="10" x2="75" y2="28" stroke="#0284C7" stroke-width="5"/>
+              <circle cx="75" cy="8" r="8" fill="#F59E0B"/>
+              <!-- رأس -->
+              <rect x="35" y="26" width="80" height="58" rx="16" fill="#38BDF8" stroke="#0369A1" stroke-width="4"/>
+              <rect x="45" y="37" width="60" height="35" rx="9" fill="#0F172A"/>
+              <path d="M55,52 Q61,45 67,52" stroke="#34D399" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <path d="M83,52 Q89,45 95,52" stroke="#34D399" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <path d="M64,60 Q75,70 86,60" stroke="#34D399" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <!-- جسم -->
+              <rect x="44" y="90" width="62" height="50" rx="14" fill="#E0F2FE" stroke="#0369A1" stroke-width="4"/>
+              <!-- كأس ذهبي في يد الروبوت -->
+              <g transform="translate(115, 55)">
+                <path d="M10,10 L45,10 L40,38 Q27,50 15,38 Z" fill="#FBBF24" stroke="#B45309" stroke-width="3"/>
+                <rect x="23" y="42" width="9" height="16" fill="#D97706"/>
+                <rect x="14" y="58" width="27" height="8" rx="3" fill="#78350F"/>
+                <text x="27" y="30" text-anchor="middle" fill="#FFF" font-size="14" font-weight="bold">1</text>
+              </g>
+              <path d="M106,105 L125,95" stroke="#0284C7" stroke-width="8" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="text-center sm:text-right flex-1">
+            <div class="bg-white rounded-2xl p-4 border-2 border-amber-200 shadow-sm mb-3">
+              <p class="text-sky-900 font-extrabold text-base">
+                🤖 رسالة زيزو لك: "أنا فخور بك جداً! لقد جمعت كل الشارات الذهبية وأصبحت الآن مؤرخاً صغيراً خبيراً بتاريخ مصر القديمة."
+              </p>
+            </div>
+            <div class="inline-flex items-center gap-3 bg-amber-500 text-white px-6 py-2.5 rounded-2xl font-black text-xl shadow">
+              <span>مجموع درجاتك النهائي:</span>
+              <span id="victory-final-score" class="bg-white text-amber-800 px-3 py-0.5 rounded-xl">600</span>
+              <span>نقطة</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- عرض الشارات الأربع المكتملة -->
+        <h3 class="text-lg font-black text-slate-800 mb-3">🏅 الشارات الذهبية التي حصلت عليها:</h3>
+        <div id="victory-badges-list" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <!-- تُحقن عبر JS -->
+        </div>
+
+        <button onclick="resetGame()" class="btn-cartoon px-8 py-4 bg-gradient-to-l from-sky-500 to-blue-600 text-white font-black text-xl rounded-2xl border-2 border-blue-800 cursor-pointer">
+          العب الرحلة مجدداً 🔄
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== 1. محرك المؤثرات الصوتية المدمج (Web Audio API) ====================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      isMuted = !isMuted;
+      const btn = document.getElementById('btn-sound-toggle');
+      btn.textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) {
+        initAudio();
+        playTone(523.25, 'sine', 0.12);
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.2, delay = 0, vol = 0.2) {
+      if (isMuted) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) {}
+    }
+
+    // صوت صفارة وحركة القطار
+    function playTrainSound() {
+      if (isMuted) return;
+      // صفارة القطار (نغمتين متناغمتين)
+      playTone(587.33, 'triangle', 0.35, 0.0, 0.22);
+      playTone(739.99, 'triangle', 0.35, 0.0, 0.18);
+      playTone(587.33, 'triangle', 0.55, 0.42, 0.25);
+      playTone(739.99, 'triangle', 0.55, 0.42, 0.20);
+      // إيقاع العجلات (تُش تُش)
+      for (let i = 0; i < 6; i++) {
+        playTone(130, 'sawtooth', 0.08, 0.2 + i * 0.22, 0.1);
+      }
+    }
+
+    // صوت الإجابة الصحيحة
+    function playCorrectSound() {
+      playTone(523.25, 'sine', 0.15, 0.0, 0.25); // C5
+      playTone(659.25, 'sine', 0.15, 0.12, 0.25); // E5
+      playTone(783.99, 'sine', 0.30, 0.24, 0.28); // G5
+    }
+
+    // صوت الإجابة الخاطئة اللطيف
+    function playWrongSound() {
+      playTone(260, 'triangle', 0.2, 0.0, 0.22);
+      playTone(210, 'triangle', 0.3, 0.18, 0.22);
+    }
+
+    // صوت فتح الشارة والاحتفال
+    function playFanfareSound() {
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+      notes.forEach((n, idx) => {
+        playTone(n, 'triangle', 0.25, times[idx], 0.25);
+      });
+    }
+
+    // ==================== 2. بيانات المراحل والأسئلة والشارات ====================
+    const STATIONS = [
+      {
+        id: 0,
+        title: "أهرامات الجيزة (الإنجاز الهندسي)",
+        icon: "🏛️",
+        badgeName: "شارة المستكشف الصغير",
+        badgeIcon: "🧭",
+        badgeDesc: "أثبتّ معرفتك بعظمة بناء الأهرامات وأسرارها الهندسية!",
+        coords: { top: "22%", left: "22%" },
+        knowledgeTitle: "لماذا بنى المصريون القدماء الأهرامات؟",
+        knowledgePoints: [
+          "الأهرامات هي أعظم إنجاز هندسي ومعماري في تاريخ مصر القديمة.",
+          "بناها المصريون القدماء لتكون مقابر حصينة للملوك وحفظ أجسادهم.",
+          "يُعد الهرم الأكبر بالجيزة إحدى عجائب الدنيا السبع القديمة."
+        ],
+        illustrationSVG: `
+          <svg viewBox="0 0 240 180" class="w-full h-full">
+            <rect width="240" height="180" rx="14" fill="#FEF3C7"/>
+            <polygon points="30,150 120,25 210,150" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+            <polygon points="120,25 210,150 145,150" fill="#D97706"/>
+            <!-- ممر داخلي توضيحي -->
+            <line x1="78" y1="85" x2="120" y2="115" stroke="#78350F" stroke-width="6" stroke-linecap="round"/>
+            <rect x="112" y="106" width="22" height="16" rx="3" fill="#FEF08A" stroke="#78350F" stroke-width="2"/>
+            <text x="120" y="168" text-anchor="middle" fill="#78350F" font-size="13" font-weight="bold">مقطع توضيحي للهرم الأكبر</text>
+          </svg>
+        `,
+        questions: [
+          {
+            question: "لماذا بنى المصريون القدماء الأهرامات الضخمة؟",
+            options: [
+              "لتكون مقابر للملوك وحفظ أجسادهم",
+              "لتكون أسواقاً للتجارة والبيع",
+              "لتخزين مياه الأمطار والفيضان",
+              "لتكون ملاعب رياضية"
+            ],
+            correctIndex: 0,
+            hint: "تذكر يا بطل أن المصريين القدماء اهتموا ببناء مقابر حصينة لملوكهم!"
+          },
+          {
+            question: "أي الأهرامات التالية يُعد أكبر أهرامات الجيزة وأحد عجائب الدنيا؟",
+            options: [
+              "هرم الملك منقرع",
+              "هرم الملك خوفو (الهرم الأكبر)",
+              "هرم الملك خفرع",
+              "هرم سقارة المدرج"
+            ],
+            correctIndex: 1,
+            hint: "اسمه يدل على حجمه.. هو الهرم الأكبر!"
+          }
+        ]
+      },
+      {
+        id: 1,
+        title: "ملوك الأسرة الرابعة العظام",
+        icon: "👑",
+        badgeName: "شارة خبير العمارة",
+        badgeIcon: "👑",
+        badgeDesc: "تعرفت على ملوك عصر بناة الأهرامات وإنجازات كل ملك!",
+        coords: { top: "26%", left: "74%" },
+        knowledgeTitle: "أشهر ملوك عصر بناة الأهرامات (الأسرة الرابعة)",
+        knowledgePoints: [
+          "الملك خوفو: صاحب الهرم الأكبر بالجيزة.",
+          "الملك خفرع: صاحب الهرم الأوسط وأمر بنحت تمثال أبو الهول.",
+          "الملك منقرع: صاحب الهرم الأصغر بالجيزة."
+        ],
+        illustrationSVG: `
+          <svg viewBox="0 0 240 180" class="w-full h-full">
+            <rect width="240" height="180" rx="14" fill="#E0F2FE"/>
+            <!-- 3 أهرامات متدرجة الحجم -->
+            <polygon points="15,140 50,90 85,140" fill="#FBBF24" stroke="#B45309" stroke-width="2"/>
+            <text x="50" y="158" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="bold">منقرع</text>
+
+            <polygon points="75,140 120,65 165,140" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+            <text x="120" y="158" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="bold">خفرع</text>
+
+            <polygon points="145,140 195,35 235,140" fill="#D97706" stroke="#78350F" stroke-width="2"/>
+            <text x="195" y="158" text-anchor="middle" fill="#1E3A8A" font-size="11" font-weight="bold">خوفو</text>
+          </svg>
+        `,
+        questions: [
+          {
+            question: "من هو الملك الذي أمر ببناء الهرم الأوسط بالجيزة؟",
+            options: [
+              "الملك خوفو",
+              "الملك منقرع",
+              "الملك خفرع",
+              "الملك مينا"
+            ],
+            correctIndex: 2,
+            hint: "هرمه يقع في الوسط بين هرم خوفو وهرم منقرع!"
+          },
+          {
+            question: "من هو صاحب الهرم الأصغر بين أهرامات الجيزة الثلاثة؟",
+            options: [
+              "الملك منقرع",
+              "الملك خوفو",
+              "الملك خفرع",
+              "الملك أحمس"
+            ],
+            correctIndex: 0,
+            hint: "تذكر الترتيب: خوفو (الأكبر)، خفرع (الأوسط)، ثم..."
+          }
+        ]
+      },
+      {
+        id: 2,
+        title: "لغز تمثال أبو الهول",
+        icon: "🦁",
+        badgeName: "شارة فك الشفرات",
+        badgeIcon: "🔑",
+        badgeDesc: "نجحت في فك رموز وأسرار تمثال أبو الهول العظيم!",
+        coords: { top: "65%", left: "26%" },
+        knowledgeTitle: "أسرار تمثال أبو الهول العظيم",
+        knowledgePoints: [
+          "أمر الملك خفرع بنحت تمثال أبو الهول من صخرة ضخمة لحراسة المقابر.",
+          "نُحت برأس إنسان ليدل على الحكمة والعقل.",
+          "ونُحت بجسم أسد ليدل على القوة والشجاعة."
+        ],
+        illustrationSVG: `
+          <svg viewBox="0 0 240 180" class="w-full h-full">
+            <rect width="240" height="180" rx="14" fill="#FEF3C7"/>
+            <!-- جسم أسد مبسط -->
+            <rect x="65" y="95" width="120" height="45" rx="18" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+            <rect x="35" y="122" width="55" height="18" rx="8" fill="#F59E0B" stroke="#78350F" stroke-width="2.5"/>
+            <!-- رأس فرعوني -->
+            <path d="M52,52 L42,98 L95,98 L85,52 Z" fill="#FBBF24" stroke="#78350F" stroke-width="3"/>
+            <circle cx="68" cy="72" r="16" fill="#FDE68A" stroke="#78350F" stroke-width="2.5"/>
+            <circle cx="63" cy="69" r="2" fill="#78350F"/>
+            <circle cx="73" cy="69" r="2" fill="#78350F"/>
+            <path d="M63,78 Q68,82 73,78" stroke="#78350F" stroke-width="2" fill="none"/>
+            <text x="120" y="165" text-anchor="middle" fill="#78350F" font-size="12" font-weight="bold">رأس إنسان (حكمة) + جسم أسد (قوة)</text>
+          </svg>
+        `,
+        questions: [
+          {
+            question: "إلى ماذا يرمز الجمع بين رأس الإنسان وجسم الأسد في تمثال أبو الهول؟",
+            options: [
+              "الحكمة والقوة معاً",
+              "الزراعة والصيد",
+              "السفر والتجارة",
+              "الكتابة والرسم"
+            ],
+            correctIndex: 0,
+            hint: "رأس الإنسان يدل على العقل والحكمة، وجسم الأسد يدل على..."
+          },
+          {
+            question: "أي ملوك الأسرة الرابعة أمر بنحت تمثال أبو الهول؟",
+            options: [
+              "الملك خوفو",
+              "الملك خفرع",
+              "الملك منقرع",
+              "الملك زوسر"
+            ],
+            correctIndex: 1,
+            hint: "هو نفس الملك الذي بنى الهرم الأوسط!"
+          }
+        ]
+      },
+      {
+        id: 3,
+        title: "ضفاف نهر النيل والحضارة",
+        icon: "⛵",
+        badgeName: "شارة تاجر الآثار الناشئ",
+        badgeIcon: "🏺",
+        badgeDesc: "أدركت دور نهر النيل العظيم في قيام الحضارة وبناء الأهرامات!",
+        coords: { top: "68%", left: "73%" },
+        knowledgeTitle: "نهر النيل شريان الحياة في مصر القديمة",
+        knowledgePoints: [
+          "ساعد نهر النيل على استقرار المصري القديم وقيام الزراعة.",
+          "استُخدم نهر النيل كطريق للنقل والمواصلات والتجارة.",
+          "نقل المصريون القدماء الأحجار الضخمة لبناء الأهرامات عبر السفن في نهر النيل."
+        ],
+        illustrationSVG: `
+          <svg viewBox="0 0 240 180" class="w-full h-full">
+            <rect width="240" height="180" rx="14" fill="#DCFCE7"/>
+            <!-- نهر النيل -->
+            <path d="M0,115 Q120,95 240,115 L240,165 Q120,145 0,165 Z" fill="#0284C7"/>
+            <!-- مركب فرعوني يحمل حجر الهرم -->
+            <path d="M65,118 Q120,142 175,118 L162,105 L78,105 Z" fill="#B45309"/>
+            <rect x="98" y="83" width="44" height="22" rx="3" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+            <text x="120" y="98" text-anchor="middle" fill="#FFF" font-size="10" font-weight="bold">أحجار</text>
+            <text x="120" y="32" text-anchor="middle" fill="#065F46" font-size="13" font-weight="bold">نقل الأحجار عبر نهر النيل</text>
+          </svg>
+        `,
+        questions: [
+          {
+            question: "لماذا سُمّي نهر النيل بـ (شريان الحياة) عند المصريين القدماء؟",
+            options: [
+              "لأنه ساعد على الاستقرار وقيام الزراعة",
+              "لأنه مليء بالرمال الصفراء",
+              "لأنه يفصل مصر عن قارة أفريقيا",
+              "لأنه يجف في فصل الصيف"
+            ],
+            correctIndex: 0,
+            hint: "بفضل مياه النيل العذبة تعلّم المصري القديم الزراعة واستقر!"
+          },
+          {
+            question: "كيف ساعد نهر النيل في عملية بناء الأهرامات؟",
+            options: [
+              "نقل الأحجار الضخمة عبر السفن من المحاجر إلى الجيزة",
+              "صناعة التماثيل الذهبية",
+              "إضاءة الأهرامات ليلاً",
+              "حفر الخنادق حول المدن"
+            ],
+            correctIndex: 0,
+            hint: "استخدم المصريون السفن في النيل لنقل الأحجار الثقيلة بسهولة!"
+          }
+        ]
+      }
+    ];
+
+    // ==================== 3. حالة اللعبة (Game State) ====================
+    let gameState = {
+      studentName: "",
+      score: 0,
+      completedStations: [false, false, false, false],
+      unlockedStations: [true, false, false, false],
+      currentTrainStation: 0,
+      activeStationId: 0,
+      currentQuestionIdx: 0,
+      questionAnsweredCorrectly: false
+    };
+
+    // ==================== 4. التنقل بين الشاشات وتحديث الواجهة ====================
+    function showScreen(screenId) {
+      ['screen-welcome', 'screen-map', 'screen-game', 'screen-victory'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+
+      const hud = document.getElementById('top-hud');
+      if (screenId === 'screen-map' || screenId === 'screen-game') {
+        hud.classList.remove('hidden');
+      } else {
+        hud.classList.add('hidden');
+      }
+    }
+
+    function startJourney() {
+      const input = document.getElementById('student-name-input');
+      const errorEl = document.getElementById('name-error');
+      const name = input.value.trim();
+
+      if (!name) {
+        errorEl.classList.remove('hidden');
+        playWrongSound();
+        input.focus();
+        return;
+      }
+
+      errorEl.classList.add('hidden');
+      gameState.studentName = name;
+      document.getElementById('hud-student-name').textContent = name;
+
+      initAudio();
+      playTrainSound();
+      updateHUD();
+      renderMap();
+      showScreen('screen-map');
+    }
+
+    function addScore(points) {
+      gameState.score += points;
+      document.getElementById('hud-score').textContent = gameState.score;
+
+      // إظهار حركة +50 الطائرة
+      const container = document.getElementById('score-popup-container');
+      const popup = document.createElement('div');
+      popup.className = 'score-popup font-black text-emerald-600 text-lg bg-white px-2 py-0.5 rounded-full border border-emerald-400 shadow';
+      popup.textContent = `+${points}`;
+      container.appendChild(popup);
+      setTimeout(() => popup.remove(), 1200);
+    }
+
+    function updateHUD() {
+      const completedCount = gameState.completedStations.filter(Boolean).length;
+      document.getElementById('hud-score').textContent = gameState.score;
+      document.getElementById('hud-progress-text').textContent = `${completedCount} / 4`;
+      document.getElementById('hud-progress-bar').style.width = `${(completedCount / 4) * 100}%`;
+
+      // تحديث خزانة الشارات في الشريط العلوي
+      const badgesContainer = document.getElementById('hud-badges-container');
+      badgesContainer.innerHTML = '';
+
+      STATIONS.forEach((st, idx) => {
+        const unlocked = gameState.completedStations[idx];
+        const badgeEl = document.createElement('div');
+        badgeEl.title = `${st.badgeName} (${unlocked ? 'مفتوحة' : 'مغلقة'})`;
+        badgeEl.className = `w-9 h-9 rounded-full flex items-center justify-center text-lg border-2 transition-all ${
+          unlocked
+            ? 'bg-gradient-to-br from-yellow-300 to-amber-500 border-amber-600 shadow-md scale-105'
+            : 'bg-slate-200 border-slate-300 grayscale opacity-50'
+        }`;
+        badgeEl.textContent = st.badgeIcon;
+        badgesContainer.appendChild(badgeEl);
+      });
+    }
+
+    // ==================== 5. رسم وتحديث الخريطة والقطار ====================
+    function renderMap() {
+      STATIONS.forEach((st, idx) => {
+        const node = document.getElementById(`station-node-${idx}`);
+        const btn = node.querySelector('button');
+        const isCompleted = gameState.completedStations[idx];
+        const isUnlocked = gameState.unlockedStations[idx];
+
+        btn.classList.remove('bg-amber-500', 'bg-emerald-500', 'bg-slate-400', 'station-active');
+
+        if (isCompleted) {
+          btn.classList.add('bg-emerald-500');
+          btn.innerHTML = `<span class="text-2xl sm:text-3xl">✅</span><span class="text-xs font-black">مكتملة</span>`;
+        } else if (isUnlocked) {
+          btn.classList.add('bg-amber-500', 'station-active');
+          btn.innerHTML = `<span class="text-2xl sm:text-3xl">${st.icon}</span><span class="text-xs font-black">ابدأ الآن</span>`;
+        } else {
+          btn.classList.add('bg-slate-400');
+          btn.innerHTML = `<span class="text-2xl sm:text-3xl">🔒</span><span class="text-xs font-black">محطة ${idx + 1}</span>`;
+        }
+      });
+
+      // تحديث موقع القطار
+      const currentSt = STATIONS[gameState.currentTrainStation];
+      const trainEl = document.getElementById('map-train');
+      trainEl.style.top = currentSt.coords.top;
+      trainEl.style.left = currentSt.coords.left;
+
+      const statusText = document.getElementById('train-status-text');
+      statusText.textContent = `القطار في: ${currentSt.title}`;
+
+      // تحديث بطاقات الشارات أسفل الخريطة
+      const grid = document.getElementById('map-badges-grid');
+      grid.innerHTML = '';
+      STATIONS.forEach((st, idx) => {
+        const unlocked = gameState.completedStations[idx];
+        grid.innerHTML += `
+          <div class="rounded-2xl p-2.5 border-2 flex items-center gap-2.5 transition ${
+            unlocked ? 'bg-amber-50 border-amber-400 shadow-sm' : 'bg-slate-100 border-slate-200 opacity-65'
+          }">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-2xl ${
+              unlocked ? 'bg-amber-400 text-white' : 'bg-slate-300 grayscale'
+            }">
+              ${st.badgeIcon}
+            </div>
+            <div>
+              <span class="text-xs font-black block ${unlocked ? 'text-amber-900' : 'text-slate-600'}">${st.badgeName}</span>
+              <span class="text-[11px] font-bold ${unlocked ? 'text-emerald-600' : 'text-slate-400'}">
+                ${unlocked ? 'تم الحصول عليها ✓' : 'أكمل المحطة ' + (idx + 1)}
+              </span>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function openStation(stationIdx) {
+      if (!gameState.unlockedStations[stationIdx]) {
+        playWrongSound();
+        const instr = document.getElementById('map-instruction');
+        instr.textContent = "🔒 هذه المحطة مغلقة حالياً! أكمل المحطة السابقة ليصل القطار إليها.";
+        instr.classList.add('text-rose-600');
+        setTimeout(() => {
+          instr.textContent = "اضغط على المحطة المضيئة لبدء التحدي وجمع الشارة!";
+          instr.classList.remove('text-rose-600');
+        }, 2500);
+        return;
+      }
+
+      gameState.activeStationId = stationIdx;
+      gameState.currentQuestionIdx = 0;
+
+      const st = STATIONS[stationIdx];
+      document.getElementById('game-station-icon').textContent = st.icon;
+      document.getElementById('game-station-level').textContent = `المستوى ${stationIdx + 1} من 4`;
+      document.getElementById('game-station-title').textContent = st.title;
+
+      // تعبئة بطاقة المعرفة
+      document.getElementById('knowledge-illustration').innerHTML = st.illustrationSVG;
+      document.getElementById('knowledge-title').textContent = st.knowledgeTitle;
+      const pointsList = document.getElementById('knowledge-points');
+      pointsList.innerHTML = st.knowledgePoints.map(pt => `<li>${pt}</li>`).join('');
+
+      document.getElementById('knowledge-card-view').classList.remove('hidden');
+      document.getElementById('quiz-view').classList.add('hidden');
+
+      playTone(440, 'sine', 0.15);
+      showScreen('screen-game');
+    }
+
+    function backToMap() {
+      renderMap();
+      showScreen('screen-map');
+    }
+
+    // ==================== 6. منطق الأسئلة والتحديات ====================
+    function startStationQuiz() {
+      document.getElementById('knowledge-card-view').classList.add('hidden');
+      document.getElementById('quiz-view').classList.remove('hidden');
+      gameState.currentQuestionIdx = 0;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const st = STATIONS[gameState.activeStationId];
+      const qObj = st.questions[gameState.currentQuestionIdx];
+      gameState.questionAnsweredCorrectly = false;
+
+      document.getElementById('quiz-question-counter').textContent = `السؤال ${gameState.currentQuestionIdx + 1} من ${st.questions.length}`;
+      document.getElementById('quiz-question-text').textContent = qObj.question;
+
+      const feedbackBox = document.getElementById('robot-feedback-box');
+      feedbackBox.classList.add('hidden');
+      document.getElementById('btn-next-question').classList.add('hidden');
+
+      const optionsGrid = document.getElementById('quiz-options-grid');
+      optionsGrid.innerHTML = '';
+
+      const letters = ['أ', 'ب', 'ج', 'د'];
+      qObj.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-cartoon w-full p-4 rounded-2xl bg-white hover:bg-amber-50 border-3 border-amber-300 text-right font-extrabold text-base sm:text-lg text-slate-800 flex items-center gap-3 cursor-pointer';
+        btn.innerHTML = `
+          <span class="w-9 h-9 rounded-xl bg-amber-400 text-white font-black flex items-center justify-center flex-shrink-0">${letters[idx]}</span>
+          <span class="flex-1">${optText}</span>
+        `;
+        btn.onclick = () => handleAnswer(idx, btn);
+        optionsGrid.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedIdx, btnElement) {
+      if (gameState.questionAnsweredCorrectly) return;
+
+      const st = STATIONS[gameState.activeStationId];
+      const qObj = st.questions[gameState.currentQuestionIdx];
+      const feedbackBox = document.getElementById('robot-feedback-box');
+      const feedbackText = document.getElementById('robot-feedback-text');
+      const nextBtn = document.getElementById('btn-next-question');
+
+      feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-400', 'text-emerald-900', 'bg-rose-50', 'border-rose-400', 'text-rose-900');
+
+      if (selectedIdx === qObj.correctIndex) {
+        // إجابة صحيحة
+        gameState.questionAnsweredCorrectly = true;
+        playCorrectSound();
+
+        // منع التكرار في النقاط لو أعاد لعب محطة مكتملة
+        if (!gameState.completedStations[gameState.activeStationId]) {
+          addScore(50);
+        }
+
+        btnElement.classList.remove('bg-white', 'hover:bg-amber-50', 'border-amber-300');
+        btnElement.classList.add('bg-emerald-500', 'text-white', 'border-emerald-700');
+
+        // تعطيل باقي الأزرار
+        document.querySelectorAll('#quiz-options-grid button').forEach(b => {
+          if (b !== btnElement) b.disabled = true;
+        });
+
+        feedbackBox.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-900');
+        feedbackText.textContent = `أحسنت يا ${gameState.studentName}! إجابة صحيحة ورائعة! 🎉`;
+
+        nextBtn.textContent = (gameState.currentQuestionIdx < st.questions.length - 1) ? "السؤال التالي ⬅️" : "استلم الشارة 🏅";
+        nextBtn.classList.remove('hidden');
+      } else {
+        // إجابة خاطئة مع إتاحة المحاولة مرة أخرى
+        playWrongSound();
+        btnElement.classList.remove('bg-white', 'border-amber-300');
+        btnElement.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-800');
+        btnElement.disabled = true;
+
+        feedbackBox.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+        feedbackText.textContent = `حاول مرة أخرى يا بطل! تلميح من زيزو: ${qObj.hint}`;
+      }
+    }
+
+    function nextQuestion() {
+      const st = STATIONS[gameState.activeStationId];
+      if (gameState.currentQuestionIdx < st.questions.length - 1) {
+        gameState.currentQuestionIdx++;
+        renderQuestion();
+      } else {
+        completeCurrentStation();
+      }
+    }
+
+    // ==================== 7. إتمام المحطة وفتح الشارة وتحريك القطار ====================
+    function completeCurrentStation() {
+      const idx = gameState.activeStationId;
+      const st = STATIONS[idx];
+      const wasAlreadyCompleted = gameState.completedStations[idx];
+
+      gameState.completedStations[idx] = true;
+      if (idx + 1 < STATIONS.length) {
+        gameState.unlockedStations[idx + 1] = true;
+      }
+
+      if (!wasAlreadyCompleted) {
+        addScore(50); // مكافأة إتمام المحطة
+      }
+
+      updateHUD();
+      playFanfareSound();
+
+      // عرض نافذة فتح الشارة
+      document.getElementById('modal-badge-icon').textContent = st.badgeIcon;
+      document.getElementById('modal-badge-name').textContent = st.badgeName;
+      document.getElementById('modal-badge-desc').textContent = st.badgeDesc;
+      document.getElementById('badge-modal').classList.remove('hidden');
+    }
+
+    function closeBadgeModalAndMoveTrain() {
+      document.getElementById('badge-modal').classList.add('hidden');
+
+      const allDone = gameState.completedStations.every(Boolean);
+      if (allDone) {
+        showVictoryScreen();
+        return;
+      }
+
+      // العودة للخريطة وتحريك القطار للمحطة التالية
+      showScreen('screen-map');
+      renderMap();
+
+      const nextStationIdx = Math.min(gameState.activeStationId + 1, STATIONS.length - 1);
+      if (gameState.currentTrainStation !== nextStationIdx) {
+        const trainEl = document.getElementById('map-train');
+        trainEl.classList.add('train-moving');
+        playTrainSound();
+
+        setTimeout(() => {
+          gameState.currentTrainStation = nextStationIdx;
+          const targetSt = STATIONS[nextStationIdx];
+          trainEl.style.top = targetSt.coords.top;
+          trainEl.style.left = targetSt.coords.left;
+          document.getElementById('train-status-text').textContent = `القطار يتحرك نحو: ${targetSt.title}...`;
+        }, 150);
+
+        setTimeout(() => {
+          trainEl.classList.remove('train-moving');
+          document.getElementById('train-status-text').textContent = `وصل القطار إلى: ${STATIONS[nextStationIdx].title}`;
+        }, 1850);
+      }
+    }
+
+    // ==================== 8. شاشة النهاية والاحتفال (Confetti) ====================
+    function showVictoryScreen() {
+      document.getElementById('victory-student-name').textContent = gameState.studentName;
+      document.getElementById('victory-final-score').textContent = gameState.score;
+
+      const listEl = document.getElementById('victory-badges-list');
+      listEl.innerHTML = '';
+      STATIONS.forEach(st => {
+        listEl.innerHTML += `
+          <div class="bg-gradient-to-b from-amber-50 to-amber-100 border-2 border-amber-400 rounded-2xl p-3 flex flex-col items-center shadow">
+            <div class="w-14 h-14 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 border-2 border-white shadow flex items-center justify-center text-3xl mb-1.5">
+              ${st.badgeIcon}
+            </div>
+            <span class="text-xs sm:text-sm font-black text-amber-900">${st.badgeName}</span>
+          </div>
+        `;
+      });
+
+      showScreen('screen-victory');
+      playFanfareSound();
+      launchConfetti();
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      canvas.classList.remove('hidden');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6', '#EF4444'];
+      const pieces = Array.from({ length: 130 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 14 + 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speed: Math.random() * 3.5 + 2,
+        angle: Math.random() * 360,
+        spin: Math.random() * 6 - 3
+      }));
+
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.speed;
+          p.angle += p.spin;
+          if (p.y > canvas.height) p.y = -20;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.angle * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 320) {
+          requestAnimationFrame(draw);
+        } else {
+          canvas.classList.add('hidden');
+        }
+      }
+      draw();
+    }
+
+    function resetGame() {
+      gameState = {
+        studentName: gameState.studentName,
+        score: 0,
+        completedStations: [false, false, false, false],
+        unlockedStations: [true, false, false, false],
+        currentTrainStation: 0,
+        activeStationId: 0,
+        currentQuestionIdx: 0,
+        questionAnsweredCorrectly: false
+      };
+      updateHUD();
+      renderMap();
+      showScreen('screen-map');
+      playTrainSound();
+    }
+  </script>
+</body>
+</html>
